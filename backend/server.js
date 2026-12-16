@@ -7,7 +7,9 @@ const nodemailer = require('nodemailer');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
-const { createCanvas } = require('canvas');
+const PDFDocument = require('pdfkit');
+const swaggerUi = require('swagger-ui-express');
+const swaggerSpec = require('./swagger');
 require('dotenv').config();
 
 const app = express();
@@ -35,8 +37,20 @@ mongoose.connect(MONGODB_URI)
   .catch(err => console.error('MongoDB connection error:', err));
 
 // Middleware
-app.use(cors());
+app.use(cors({
+  origin: process.env.FRONTEND_URL
+    ? [process.env.FRONTEND_URL, 'http://localhost:5173']
+    : '*',
+  credentials: true
+}));
 app.use(express.json());
+
+// API Documentation
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+app.get('/api-docs.json', (req, res) => {
+  res.setHeader('Content-Type', 'application/json');
+  res.send(swaggerSpec);
+});
 
 // Ensure uploads directory exists
 const uploadsDir = path.join(__dirname, 'uploads');
@@ -1180,144 +1194,105 @@ app.get('/api/requests/:id/certificate', authenticateToken, async (req, res) => 
     const student = await User.findById(request.studentId);
     const studentIdForCert = student?.studentId || 'N/A';
 
-    // Create canvas for certificate
-    const width = 1200;
-    const height = 1600;
-    const canvas = createCanvas(width, height);
-    const ctx = canvas.getContext('2d');
+    // Create PDF certificate
+    const doc = new PDFDocument({ size: 'A4', margin: 50 });
 
-    // Background
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, width, height);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="clearance-certificate-${requestId}.pdf"`);
+    doc.pipe(res);
 
-    // Border
-    ctx.strokeStyle = '#2563eb';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(20, 20, width - 40, height - 40);
+    const pageWidth = doc.page.width;
+    const margin = 50;
 
+    // Outer border
+    doc.rect(margin - 10, margin - 10, pageWidth - (margin - 10) * 2, doc.page.height - (margin - 10) * 2)
+      .lineWidth(4).strokeColor('#2563eb').stroke();
     // Inner border
-    ctx.strokeStyle = '#1e40af';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(40, 40, width - 80, height - 80);
+    doc.rect(margin, margin, pageWidth - margin * 2, doc.page.height - margin * 2)
+      .lineWidth(1).strokeColor('#1e40af').stroke();
 
     // Header
-    ctx.fillStyle = '#1e40af';
-    ctx.font = 'bold 48px Arial';
-    ctx.textAlign = 'center';
-    ctx.fillText('🎓 DEBRE MARKOS UNIVERSITY 🎓', width / 2, 120);
+    doc.fontSize(22).fillColor('#1e40af').font('Helvetica-Bold')
+      .text('DEBRE MARKOS UNIVERSITY', margin, margin + 20, { align: 'center', width: pageWidth - margin * 2 });
+    doc.fontSize(14).fillColor('#1e40af')
+      .text('OFFICE OF THE REGISTRAR', { align: 'center', width: pageWidth - margin * 2 });
+    doc.moveDown(0.5);
+    doc.fontSize(18).fillColor('#dc2626')
+      .text('STUDENT CLEARANCE CERTIFICATE', { align: 'center', width: pageWidth - margin * 2 });
 
-    ctx.font = 'bold 32px Arial';
-    ctx.fillText('OFFICE OF THE REGISTRAR', width / 2, 170);
-
-    ctx.font = 'bold 36px Arial';
-    ctx.fillStyle = '#dc2626';
-    ctx.fillText(' STUDENT CLEARANCE CERTIFICATE ', width / 2, 230);
-
-    // Certificate content
-    ctx.fillStyle = '#374151';
-    ctx.font = '24px Arial';
-    ctx.textAlign = 'left';
-    
-    const leftMargin = 100;
-    let yPos = 320;
-    const lineHeight = 40;
+    doc.moveDown(1);
+    doc.moveTo(margin + 10, doc.y).lineTo(pageWidth - margin - 10, doc.y)
+      .lineWidth(1).strokeColor('#2563eb').stroke();
+    doc.moveDown(1);
 
     // Student Information
-    ctx.font = 'bold 28px Arial';
-    ctx.fillStyle = '#1f2937';
-    ctx.fillText(' STUDENT INFORMATION', leftMargin, yPos);
-    yPos += lineHeight + 10;
+    doc.fontSize(13).fillColor('#1f2937').font('Helvetica-Bold')
+      .text('STUDENT INFORMATION', margin + 10);
+    doc.moveDown(0.4);
+    doc.fontSize(11).fillColor('#374151').font('Helvetica');
+    doc.text(`Name:          ${request.studentName}`, margin + 20);
+    doc.text(`Faculty:       ${request.department || 'N/A'}`, margin + 20);
+    doc.text(`Department:    ${request.department || 'N/A'}`, margin + 20);
+    doc.text(`ID Number:     ${studentIdForCert}`, margin + 20);
+    doc.text(`Date:          ${new Date().toLocaleDateString()}`, margin + 20);
 
-    ctx.font = '22px Arial';
-    ctx.fillStyle = '#374151';
-    ctx.fillText(` Name: ${request.studentName}`, leftMargin, yPos);
-    yPos += lineHeight;
-    ctx.fillText(` Faculty: ${request.department || 'N/A'}`, leftMargin, yPos);
-    yPos += lineHeight;
-    ctx.fillText(` Department: ${request.department || 'N/A'}`, leftMargin, yPos);
-    yPos += lineHeight;
-    ctx.fillText(` ID Number: ${studentIdForCert}`, leftMargin, yPos);
-    yPos += lineHeight;
-    ctx.fillText(` Date: ${new Date().toLocaleDateString()}`, leftMargin, yPos);
-    yPos += lineHeight + 20;
+    doc.moveDown(1);
 
     // Clearance Details
-    ctx.font = 'bold 28px Arial';
-    ctx.fillStyle = '#1f2937';
-    ctx.fillText(' CLEARANCE DETAILS', leftMargin, yPos);
-    yPos += lineHeight + 10;
+    doc.fontSize(13).fillColor('#1f2937').font('Helvetica-Bold')
+      .text('CLEARANCE DETAILS', margin + 10);
+    doc.moveDown(0.4);
+    doc.fontSize(11).fillColor('#374151').font('Helvetica');
+    doc.text(`Type:          ${request.type === 'termination' ? 'Termination Clearance' : 'ID Replacement'}`, margin + 20);
+    doc.text(`Reason:        ${request.reason || 'N/A'}`, margin + 20);
+    doc.text(`Certificate ID: CERT-${requestId}`, margin + 20);
+    doc.text(`Valid Until:   ${new Date(Date.now() + 6 * 30 * 24 * 60 * 60 * 1000).toLocaleDateString()}`, margin + 20);
 
-    ctx.font = '22px Arial';
-    ctx.fillStyle = '#374151';
-    ctx.fillText(` Type: ${request.type === 'termination' ? 'Termination Clearance' : 'ID Replacement'}`, leftMargin, yPos);
-    yPos += lineHeight;
-    ctx.fillText(` Reason: ${request.reason || 'N/A'}`, leftMargin, yPos);
-    yPos += lineHeight;
-    ctx.fillText(` Certificate ID: CERT-${requestId}`, leftMargin, yPos);
-    yPos += lineHeight;
-    ctx.fillText(` Valid Until: ${new Date(Date.now() + 6 * 30 * 24 * 60 * 60 * 1000).toLocaleDateString()}`, leftMargin, yPos);
-    yPos += lineHeight + 30;
+    doc.moveDown(1);
 
     // Approval Status
-    ctx.font = 'bold 28px Arial';
-    ctx.fillStyle = '#059669';
-    ctx.fillText('✅ APPROVAL STATUS: COMPLETED', leftMargin, yPos);
-    yPos += lineHeight + 20;
+    doc.fontSize(13).fillColor('#059669').font('Helvetica-Bold')
+      .text('APPROVAL STATUS: COMPLETED', margin + 10);
 
-    // Approval signatures
+    doc.moveDown(0.8);
+
+    // Approval Signatures
     const approvalSignatures = {};
     request.approvals.forEach(approval => {
       if (approval.action === 'approved') {
         approvalSignatures[approval.approver] = {
-          signature: '✓ APPROVED',
+          signature: 'APPROVED',
           date: approval.timestamp.toLocaleDateString()
         };
       }
     });
 
-    ctx.font = 'bold 24px Arial';
-    ctx.fillStyle = '#1f2937';
-    ctx.fillText(' APPROVAL SIGNATURES', leftMargin, yPos);
-    yPos += lineHeight;
-
-    ctx.font = '18px Arial';
-    ctx.fillStyle = '#374151';
+    doc.fontSize(13).fillColor('#1f2937').font('Helvetica-Bold')
+      .text('APPROVAL SIGNATURES', margin + 10);
+    doc.moveDown(0.4);
+    doc.fontSize(11).fillColor('#374151').font('Helvetica');
     let approverCount = 1;
     for (const [approver, details] of Object.entries(approvalSignatures)) {
-      ctx.fillText(`${approverCount}. ${approver}: ${details.signature} (${details.date})`, leftMargin, yPos);
-      yPos += 30;
+      doc.text(`${approverCount}. ${approver}: ${details.signature} (${details.date})`, margin + 20);
       approverCount++;
     }
 
-    yPos += 40;
+    doc.moveDown(1.5);
+    doc.moveTo(margin + 10, doc.y).lineTo(pageWidth - margin - 10, doc.y)
+      .lineWidth(1).strokeColor('#2563eb').stroke();
+    doc.moveDown(1);
 
     // Footer
-    ctx.font = 'bold 20px Arial';
-    ctx.fillStyle = '#dc2626';
-    ctx.textAlign = 'center';
-    ctx.fillText('🎉 CONGRATULATIONS ON YOUR SUCCESSFUL CLEARANCE! 🎉', width / 2, yPos);
-    yPos += 30;
-    
-    ctx.font = '18px Arial';
-    ctx.fillStyle = '#6b7280';
-    ctx.fillText('This document certifies completion of all required university clearance procedures.', width / 2, yPos);
-    yPos += 40;
-    
-    ctx.font = '16px Arial';
-    ctx.fillText(' Generated by: Clearance Management System', width / 2, yPos);
-    yPos += 25;
-    ctx.fillText('Developed by Bisirat 2025 | +251990056412', width / 2, yPos);
+    doc.fontSize(12).fillColor('#dc2626').font('Helvetica-Bold')
+      .text('CONGRATULATIONS ON YOUR SUCCESSFUL CLEARANCE!', margin, doc.y, { align: 'center', width: pageWidth - margin * 2 });
+    doc.moveDown(0.5);
+    doc.fontSize(9).fillColor('#6b7280').font('Helvetica')
+      .text('This document certifies completion of all required university clearance procedures.', { align: 'center', width: pageWidth - margin * 2 });
+    doc.moveDown(0.3);
+    doc.text('Generated by: Clearance Management System', { align: 'center', width: pageWidth - margin * 2 });
+    doc.text('Developed by Bisirat 2025 | +251990056412', { align: 'center', width: pageWidth - margin * 2 });
 
-    // Convert canvas to buffer
-    const buffer = canvas.toBuffer('image/jpeg', { quality: 0.9 });
-    
-    // Set response headers for image download
-    res.setHeader('Content-Type', 'image/jpeg');
-    res.setHeader('Content-Disposition', `attachment; filename="clearance-certificate-${requestId}.jpg"`);
-    res.setHeader('Content-Length', buffer.length);
-    
-    // Send the image buffer
-    res.send(buffer);
+    doc.end();
   } catch (error) {
     console.error('Certificate error:', error);
     res.status(500).json({ message: 'Server error' });

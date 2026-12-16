@@ -1,4 +1,4 @@
-const API_BASE_URL = 'http://localhost:5000/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 class ApiService {
   constructor() {
@@ -137,7 +137,17 @@ class ApiService {
   }
 
   async getCertificate(requestId) {
-    return this.request(`/requests/${requestId}/certificate`);
+    const url = `${API_BASE_URL}/requests/${requestId}/certificate`;
+    const response = await fetch(url, {
+      headers: {
+        ...(this.token && { Authorization: `Bearer ${this.token}` }),
+      },
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ message: 'Network error' }));
+      throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
+    }
+    return response.blob();
   }
 
   async getStats() {
