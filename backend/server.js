@@ -40,7 +40,7 @@ mongoose.connect(MONGODB_URI)
 app.use(cors({
   origin: process.env.FRONTEND_URL
     ? [process.env.FRONTEND_URL, 'http://localhost:5173']
-    : '*',
+    : true,
   credentials: true
 }));
 app.use(express.json());

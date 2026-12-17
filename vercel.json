@@ -1,0 +1,37 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "clearance-backend": {
+      "root": "backend",
+      "framework": "express",
+      "buildCommand": "npm install"
+    },
+    "clearance-frontend": {
+      "root": "frontend",
+      "framework": "vite",
+      "buildCommand": "npm install && npm run build",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "clearance-backend",
+          "format": "url",
+          "env": "VITE_API_URL"
+        }
+      ]
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "clearance-backend"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "clearance-frontend"
+      }
+    }
+  ]
+}
