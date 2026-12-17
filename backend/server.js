@@ -40,7 +40,7 @@ mongoose.connect(MONGODB_URI)
 app.use(cors({
   origin: process.env.FRONTEND_URL
     ? [process.env.FRONTEND_URL, 'http://localhost:5173']
-    : true,
+    : ['https://clearance-management-system-5jvn.vercel.app', 'http://localhost:5173'],
   credentials: true
 }));
 app.use(express.json());
