@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
-const MONGODB_URI = 'mongodb+srv://damitachewyiradu_db_user:2123@cluster0.5ojpbcv.mongodb.net/clearance_system';
+const MONGODB_URI = 'mongodb+srv://nolawiyiradu_db_user:3z763q13oJeOMKXa@cluster0.0ww9fx8.mongodb.net/clearance_system';
 
 // User Schema
 const userSchema = new mongoose.Schema({
