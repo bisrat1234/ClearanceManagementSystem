@@ -328,7 +328,7 @@ const ApproverDashboard = () => {
                           return (
                             <div key={index} className="flex items-center space-x-2">
                               <a
-                                href={`http://localhost:5000/uploads/${doc}`}
+                                href={`${import.meta.env.VITE_API_URL?.replace('/api','') || 'https://clearancemanagementsystem-production.up.railway.app'}/uploads/${doc}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="text-blue-600 hover:underline text-sm flex items-center space-x-1"
@@ -338,7 +338,7 @@ const ApproverDashboard = () => {
                               </a>
                               {isImage && (
                                 <img 
-                                  src={`http://localhost:5000/uploads/${doc}`} 
+                                  src={`${import.meta.env.VITE_API_URL?.replace('/api','') || 'https://clearancemanagementsystem-production.up.railway.app'}/uploads/${doc}`} 
                                   alt="Document preview" 
                                   className="w-16 h-16 object-cover rounded border"
                                   onError={(e) => {

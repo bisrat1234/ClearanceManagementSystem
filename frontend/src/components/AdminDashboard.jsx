@@ -144,7 +144,8 @@ const AdminDashboard = () => {
 
   const generateCertificate = async (requestId) => {
     try {
-      const response = await fetch(`http://localhost:5000/api/requests/${requestId}/certificate`, {
+      const apiBase = import.meta.env.VITE_API_URL || 'https://clearancemanagementsystem-production.up.railway.app/api';
+      const response = await fetch(`${apiBase}/requests/${requestId}/certificate`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('token')}`
@@ -159,7 +160,7 @@ const AdminDashboard = () => {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `clearance-certificate-${requestId}.jpg`
+      a.download = `clearance-certificate-${requestId}.pdf`
       a.click()
       URL.revokeObjectURL(url)
     } catch (error) {
