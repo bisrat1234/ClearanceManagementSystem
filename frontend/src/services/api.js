@@ -262,3 +262,5 @@ class ApiService {
 }
 
 export default new ApiService();
+
+// Last updated: force Vercel rebuild with correct Railway API URL
